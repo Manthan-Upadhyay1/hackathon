@@ -1,19 +1,13 @@
-from langchain_community.document_loaders import Docx2txtLoader
 import os
 from pathlib import Path
 
-from langchain_community.document_loaders import (
-    UnstructuredFileLoader,
-    PyPDFLoader,
-    TextLoader,
-)
-# from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_community.document_loaders import PyPDFLoader, TextLoader, Docx2txtLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
 from langchain_community.embeddings import HuggingFaceEmbeddings
 
-DOCS_DIR = Path(__file__).parent.parent / "data" / "documents"
-INDEX_DIR = Path(__file__).parent.parent / "data" / "faiss_index"
+DOCS_DIR = Path.cwd() / "data" / "documents"
+INDEX_DIR = Path.cwd() / "data" / "faiss_index"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 
 
@@ -25,12 +19,15 @@ def get_embeddings():
     )
 
 
-def load_documents(docs_dir: Path = DOCS_DIR):
+def load_documents(docs_dir: Path = None):
+    if docs_dir is None:
+        docs_dir = Path.cwd() / "data" / "documents"
     docs = []
     for path in docs_dir.iterdir():
         if not path.is_file():
             continue
         suffix = path.suffix.lower()
+        print(f"[RAG] Loading: {path.name}")
         try:
             if suffix == ".pdf":
                 loader = PyPDFLoader(str(path))
@@ -39,20 +36,27 @@ def load_documents(docs_dir: Path = DOCS_DIR):
             elif suffix == ".docx":
                 loader = Docx2txtLoader(str(path))
             else:
-                loader = UnstructuredFileLoader(str(path))
+                print(f"[RAG] Skipping unsupported file: {path.name}")
+                continue
+            docs.extend(loader.load())
         except Exception as e:
-            print(f"[RAG] Could not load {path.name}: {e}")
+            print(f"[RAG] Error loading {path.name}: {e}")
     return docs
 
 
-def build_index(docs_dir: Path = DOCS_DIR, index_dir: Path = INDEX_DIR):
+def build_index(docs_dir: Path = None, index_dir: Path = None):
+    if docs_dir is None:
+        docs_dir = Path.cwd() / "data" / "documents"
+    if index_dir is None:
+        index_dir = Path.cwd() / "data" / "faiss_index"
+
     print("[RAG] Loading documents...")
     raw_docs = load_documents(docs_dir)
     if not raw_docs:
         print("[RAG] No documents found — index not built.")
         return None
 
-    splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=80)
+    splitter = RecursiveCharacterTextSplitter(chunk_size=300, chunk_overlap=50)
     chunks = splitter.split_documents(raw_docs)
     print(f"[RAG] {len(raw_docs)} docs → {len(chunks)} chunks")
 
@@ -65,7 +69,9 @@ def build_index(docs_dir: Path = DOCS_DIR, index_dir: Path = INDEX_DIR):
     return vectorstore
 
 
-def load_index(index_dir: Path = INDEX_DIR):
+def load_index(index_dir: Path = None):
+    if index_dir is None:
+        index_dir = Path.cwd() / "data" / "faiss_index"
     if not (index_dir / "index.faiss").exists():
         return None
     embeddings = get_embeddings()

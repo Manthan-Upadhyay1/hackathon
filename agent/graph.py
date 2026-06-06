@@ -41,20 +41,20 @@ def classify_intent(state: AgentState) -> AgentState:
     history = get_history(state["session_id"], limit=10)
 
     classify_prompt = f"""You are a query classifier. Decide how to answer the user's question.
-
-Return ONLY one word — either "rag" or "general".
-
-- Return "rag" if the question is about company policies, internal documents, HR, onboarding, 
-  leave, project proposals, specific organizational procedures, or anything that would require 
-  internal/enterprise knowledge.
-- Return "general" for everything else: coding, general knowledge, explanations, math, writing, etc.
-
-Conversation history (last few turns):
-{_format_history(history)}
-
-User question: {state["user_query"]}
-
-Answer (one word only):"""
+    
+    Return ONLY one word — either "rag" or "general".
+    
+    - Return "rag" if the question could be answered from uploaded documents, assignments, 
+      reports, policies, or any specific internal content.
+    - Return "general" for common knowledge questions that don't require specific documents
+      (e.g. what is Python, explain sorting algorithms, general math).
+    
+    Conversation history (last few turns):
+    {_format_history(history)}
+    
+    User question: {state["user_query"]}
+    
+    Answer (one word only):"""
 
     result = llm.invoke([HumanMessage(content=classify_prompt)])
     mode_raw = result.content.strip().lower()
